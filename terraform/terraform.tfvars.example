@@ -1,0 +1,38 @@
+# Copy to terraform.tfvars and replace the placeholders.
+
+# project_name + environment must be at most 22 characters combined, without
+# hyphens: the Key Vault name is "<project><environment>kv" (Azure limit: 24).
+# Key Vault and ACR names must be globally unique.
+project_name = "example-platform"
+environment  = "dev"
+location     = "eastus"
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+tenant_id       = "00000000-0000-0000-0000-000000000000"
+
+# Network
+vnet_address_space = ["10.0.0.0/16"]
+aks_subnet_cidr    = "10.0.1.0/24"
+pod_subnet_cidr    = "10.0.2.0/24"
+service_cidr       = "172.20.0.0/16"
+dns_service_ip     = "172.20.0.10"
+
+# AKS
+aks_kubernetes_version       = "1.34"
+aks_node_count               = 2
+aks_vm_size                  = "Standard_D2as_v7"
+aks_enable_workload_identity = true
+aks_enable_oidc_issuer       = true
+aks_network_policy           = "azure"
+
+# Key Vault
+keyvault_sku                        = "standard"
+keyvault_soft_delete_retention_days = 7
+
+# Monitoring
+log_analytics_sku            = "PerGB2018"
+log_analytics_retention_days = 30
+
+tags = {
+  Owner = "platform-team"
+}

@@ -1,0 +1,81 @@
+---
+# Backend Deployment
+# Uses the backend-sa ServiceAccount
+# The CSI driver will inject the backend-db-password secret as a file
+# The pod can read it from /mnt/secrets/db-password
+# NO Kubernetes Secret object exists in the cluster
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: platform-demo
+  labels:
+    app: backend
+    workload: backend-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+        workload: backend-workload
+        azure.workload.identity/use: "true"
+    spec:
+      # ServiceAccount with Workload Identity annotation
+      serviceAccountName: backend-sa
+
+      containers:
+      - name: backend
+        image: alpine:3.20
+        imagePullPolicy: IfNotPresent
+
+        # Mount the secret volume at /mnt/secrets
+        volumeMounts:
+        - name: secrets
+          mountPath: /mnt/secrets
+          readOnly: true
+        command:
+          - /bin/sh
+          - -c
+          - |
+            echo "Backend Pod Started"
+            echo "================================"
+            echo "ServiceAccount: backend-sa"
+            echo "Mounted Secrets Directory:"
+            ls -la /mnt/secrets/
+            echo ""
+            echo "Database Password (from Key Vault): $(wc -c < /mnt/secrets/db-password) bytes"
+            exec sleep infinity
+        env:
+        - name: AZURE_AUTHORITY_HOST
+          value: https://login.microsoftonline.com
+        - name: AZURE_TENANT_ID
+          value: "${TENANT_ID}"
+        - name: AZURE_FEDERATED_TOKEN_FILE
+          value: /var/run/secrets/azure/tokens/azure-identity-token
+        - name: AZURE_CLIENT_ID
+          value: "${BACKEND_IDENTITY_CLIENT_ID}"
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "128Mi"
+            cpu: "200m"
+      volumes:
+      - name: secrets
+        csi:
+          driver: secrets-store.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: backend-secret-provider
+      # Pod Security Context
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      # Termination grace period
+      terminationGracePeriodSeconds: 10
